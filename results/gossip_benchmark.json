@@ -1,0 +1,44 @@
+{
+  "trials_per_n": 50,
+  "rows": [
+    {
+      "N": 8,
+      "log2_N": 3.0,
+      "push_only_avg_rounds": 4.86,
+      "push_pull_avg_rounds": 3.08,
+      "speedup_pct": 36.6
+    },
+    {
+      "N": 16,
+      "log2_N": 4.0,
+      "push_only_avg_rounds": 8.02,
+      "push_pull_avg_rounds": 3.98,
+      "speedup_pct": 50.4
+    },
+    {
+      "N": 32,
+      "log2_N": 5.0,
+      "push_only_avg_rounds": 8.92,
+      "push_pull_avg_rounds": 5.14,
+      "speedup_pct": 42.4
+    },
+    {
+      "N": 64,
+      "log2_N": 6.0,
+      "push_only_avg_rounds": 11.16,
+      "push_pull_avg_rounds": 6.06,
+      "speedup_pct": 45.7
+    },
+    {
+      "N": 128,
+      "log2_N": 7.0,
+      "push_only_avg_rounds": 12.88,
+      "push_pull_avg_rounds": 6.86,
+      "speedup_pct": 46.7
+    }
+  ],
+  "lecture_reference": {
+    "N": 1024,
+    "log2_N": 10
+  }
+}

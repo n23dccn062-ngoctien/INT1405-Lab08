@@ -1,0 +1,14 @@
+test_tc01_gifford_quorum_validation (test_lab08.TestLab08GossipQuorum.test_tc01_gifford_quorum_validation) ... ok
+test_tc02_configurable_nr_nw_profiles (test_lab08.TestLab08GossipQuorum.test_tc02_configurable_nr_nw_profiles) ... ok
+test_tc03_highest_version_read_resolution (test_lab08.TestLab08GossipQuorum.test_tc03_highest_version_read_resolution) ... ok
+test_tc04_periodic_2s_push_pull_convergence (test_lab08.TestLab08GossipQuorum.test_tc04_periodic_2s_push_pull_convergence) ... ok
+test_tc05_push_pull_bidirectional_exchange (test_lab08.TestLab08GossipQuorum.test_tc05_push_pull_bidirectional_exchange) ... ok
+test_tc06_tombstone_delete_and_quorum_read (test_lab08.TestLab08GossipQuorum.test_tc06_tombstone_delete_and_quorum_read) ... ok
+test_tc07_erasure_paradox_prevented_and_recreate (test_lab08.TestLab08GossipQuorum.test_tc07_erasure_paradox_prevented_and_recreate) ... ok
+test_tc08_crash_tolerance_and_recovery (test_lab08.TestLab08GossipQuorum.test_tc08_crash_tolerance_and_recovery) ... ok
+test_tc09_tie_break_and_push_pull_advantage (test_lab08.TestLab08GossipQuorum.test_tc09_tie_break_and_push_pull_advantage) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 22.868s
+
+OK
