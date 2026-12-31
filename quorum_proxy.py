@@ -18,6 +18,8 @@ def validate_quorum(n: int, nr: int, nw: int, strict: bool = True) -> dict[str, 
     Quy tắc 1 (Read-Write Overlap): NR + NW > N
     Quy tắc 2 (Write-Write Overlap): NW > N / 2
     """
+    if any(type(v) is not int for v in (n, nr, nw)):
+        raise ValueError("N, NR and NW must be integers")
     bounds_ok = n >= 1 and 1 <= nr <= n and 1 <= nw <= n
     rule_rw = (nr + nw) > n
     rule_ww = nw > (n / 2.0)
@@ -83,7 +85,11 @@ class QuorumClientProxy:
         all_ids = sorted(self.address_book.keys())
         if not target_order:
             return all_ids
-        ordered = [nid for nid in target_order if nid in self.address_book]
+        if any(nid not in self.address_book for nid in target_order):
+            raise ValueError("Unknown replica in target_order")
+        if len(set(target_order)) != len(target_order):
+            raise ValueError("Each replica has only one vote")
+        ordered = list(target_order)
         for nid in all_ids:
             if nid not in ordered:
                 ordered.append(nid)
@@ -97,7 +103,7 @@ class QuorumClientProxy:
             host, port = self.address_book[nid]
             try:
                 resp = send_rpc(host, port, {"action": "READ", "key": key}, timeout=self.rpc_timeout)
-            except OSError:
+            except (OSError, EOFError):
                 continue
             if not resp.get("ok"):
                 continue
@@ -149,9 +155,9 @@ class QuorumClientProxy:
                     },
                     timeout=self.rpc_timeout,
                 )
-            except OSError:
+            except (OSError, EOFError):
                 continue
-            if resp.get("ok"):
+            if resp.get("ok") and resp["accepted"]:
                 acked.append(nid)
                 ack_parts.append(f"[{nid}] Write ACK Ver {next_ver}")
                 if len(acked) >= eff_nw:
@@ -167,7 +173,7 @@ class QuorumClientProxy:
         if stale:
             stale_str = ", ".join(stale)
             self._log(
-                f"[SYSTEM] Write Committed. {stale_str} are stale (old Ver <= {max_ver})."
+                f"[SYSTEM] Write Committed. {stale_str} were outside the ACK quorum."
             )
         else:
             self._log(f"[SYSTEM] Write Committed on all {self.n} replicas (Ver {next_ver}).")
@@ -215,9 +221,9 @@ class QuorumClientProxy:
                     },
                     timeout=self.rpc_timeout,
                 )
-            except OSError:
+            except (OSError, EOFError):
                 continue
-            if resp.get("ok"):
+            if resp.get("ok") and resp["accepted"]:
                 acked.append(nid)
                 ack_parts.append(f"[{nid}] Tombstone ACK Ver {next_ver}")
                 if len(acked) >= eff_nw:
@@ -264,7 +270,7 @@ class QuorumClientProxy:
             host, port = self.address_book[nid]
             try:
                 resp = send_rpc(host, port, {"action": "READ", "key": key}, timeout=self.rpc_timeout)
-            except OSError:
+            except (OSError, EOFError):
                 continue
             if not resp.get("ok"):
                 continue

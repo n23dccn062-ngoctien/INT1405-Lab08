@@ -15,13 +15,6 @@ HEADER_STRUCT = struct.Struct(">I")
 MAX_FRAME_SIZE = 16 * 1024 * 1024  # 16 MiB
 
 
-def find_free_port() -> int:
-    """Xin hệ điều hành một cổng TCP rảnh trên localhost."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        sock.bind(("127.0.0.1", 0))
-        return int(sock.getsockname()[1])
-
-
 def recv_exact(conn: socket.socket, nbytes: int) -> bytes:
     """Đọc đủ nbytes từ socket TCP; báo EOFError nếu kết nối đóng sớm."""
     chunks: list[bytes] = []
@@ -99,7 +92,7 @@ class ThreadingRPCServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
     ) -> None:
         self.dispatcher = dispatcher
         super().__init__(address, _RPCHandler)
-        self._thread = threading.Thread(target=self.serve_forever, daemon=True)
+        self._thread = threading.Thread(target=self.serve_forever, args=(0.05,), daemon=True)
 
     def start(self) -> None:
         self._thread.start()

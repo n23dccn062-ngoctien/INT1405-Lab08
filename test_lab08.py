@@ -4,6 +4,9 @@ from __future__ import annotations
 
 import time
 import unittest
+from unittest.mock import patch
+
+from process_demo import process_demo
 
 from demo import simulate_gossip_rounds
 from gossip_rpc import QueueLogger, send_rpc
@@ -183,6 +186,48 @@ class TestLab08GossipQuorum(unittest.TestCase):
         push_avg = simulate_gossip_rounds(64, "push_only", trials=30, seed=77)
         pp_avg = simulate_gossip_rounds(64, "push_pull", trials=30, seed=77)
         self.assertLess(pp_avg, push_avg)
+
+    def test_tc10_distinct_votes_and_integer_thresholds(self):
+        for nr in (True, 3.5, "3"):
+            with self.subTest(nr=nr), self.assertRaises(ValueError):
+                validate_quorum(5, nr, 3)
+        with GossipCluster(enable_gossip=False) as cluster:
+            proxy = QuorumClientProxy(cluster.address_book)
+            for order in (["S1", "S1", "S1"], ["S9"]):
+                with self.assertRaises(ValueError):
+                    proxy.write("k", 1, target_order=order)
+            self.assertTrue(all(n.get_entry("k") is None for n in cluster.nodes.values()))
+
+    def test_tc11_rejected_versions_do_not_count_as_acks(self):
+        with GossipCluster(enable_gossip=False) as cluster:
+            proxy = QuorumClientProxy(cluster.address_book)
+            proxy.write("k", "v1", nw=5)
+            proxy.write("k", "v2", nw=5)
+            # Giả lập một proxy khác đã ghi v2 sau lần thăm dò cũ.
+            with patch.object(proxy, "_probe_max_version", return_value=(0, {})):
+                with self.assertRaises(QuorumError):
+                    proxy.write("k", "stale")
+                with self.assertRaises(QuorumError):
+                    proxy.delete("k")
+            self.assertEqual(proxy.read("k")["value"], "v2")
+
+    def test_tc12_equal_versions_converge_and_delete_wins(self):
+        with GossipCluster(enable_gossip=False) as cluster:
+            for node, value in (("S1", True), ("S2", 1), ("S3", 1), ("S4", 1), ("S5", 1)):
+                send_rpc(*cluster.address_book[node], {"action": "WRITE", "key": "k",
+                         "value": value, "version_number": 1})
+            self.assertFalse(cluster.all_converged("k", 1, False))
+            for node in ("S2", "S3", "S4", "S5"):
+                cluster.nodes[node].gossip_sync_once("S1")
+            self.assertTrue(cluster.all_converged("k", 1, False))
+            send_rpc(*cluster.address_book["S2"], {"action": "DELETE", "key": "k", "version_number": 1})
+            cluster.nodes["S1"].gossip_sync_once("S2")
+            self.assertTrue(cluster.nodes["S1"].get_entry("k")["is_tombstone"])
+
+    def test_tc13_processes_and_disconnected_replica(self):
+        count, entries = process_demo(lambda _: None)
+        self.assertEqual(count, 5)
+        self.assertTrue(all(e["is_tombstone"] for e in entries))
 
 
 if __name__ == "__main__":

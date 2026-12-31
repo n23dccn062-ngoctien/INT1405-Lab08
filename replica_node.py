@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 import copy
+import json
 import random
 import threading
 from typing import Any
 
-from gossip_rpc import QueueLogger, ThreadingRPCServer, find_free_port, send_rpc
+from gossip_rpc import QueueLogger, ThreadingRPCServer, send_rpc
 
 Entry = dict[str, Any]  # {"value": Any, "version_number": int, "is_tombstone": bool}
 
@@ -24,7 +25,15 @@ def is_newer_entry(candidate: Entry, current: Entry | None) -> bool:
     curr_ver = int(current["version_number"])
     if cand_ver != curr_ver:
         return cand_ver > curr_ver
-    return bool(candidate["is_tombstone"]) and not bool(current["is_tombstone"])
+    if candidate["is_tombstone"] != current["is_tombstone"]:
+        return candidate["is_tombstone"]
+    # Hai lần ghi đồng thời có thể chọn cùng phiên bản. Dùng chung thứ tự
+    # JSON cho quorum read và cả hai chiều gossip, kể cả với giá trị object.
+    return value_order(candidate["value"]) > value_order(current["value"])
+
+
+def value_order(value: Any) -> str:
+    return json.dumps(value, sort_keys=True, ensure_ascii=True, separators=(",", ":"))
 
 
 def format_entry(key: str, entry: Entry | None) -> str:
@@ -56,7 +65,7 @@ class ReplicaNode:
     ) -> None:
         self.node_id = node_id
         self.host = host
-        self.port = find_free_port() if port is None else port
+        self.port = 0 if port is None else port
         self.gossip_interval = gossip_interval
         self.logger = logger
         self.rpc_timeout = rpc_timeout
@@ -97,6 +106,7 @@ class ReplicaNode:
             if self._alive:
                 return
             self._server = ThreadingRPCServer((self.host, self.port), self._handle_rpc)
+            self.port = self._server.server_address[1]
             self._server.start()
             self._alive = True
 
@@ -193,11 +203,13 @@ class ReplicaNode:
                 updated = self._apply_entry_unlocked(
                     key, incoming, source="CLIENT", log_update=False
                 )
-                current = copy.deepcopy(self._store.get(key))
+                current = copy.deepcopy(self._store[key])
+                accepted = not is_newer_entry(current, incoming)
             return {
                 "ok": True,
                 "node_id": self.node_id,
                 "updated": updated,
+                "accepted": accepted,
                 "entry": current,
             }
 
@@ -269,7 +281,7 @@ class ReplicaNode:
                 },
                 timeout=self.rpc_timeout,
             )
-        except OSError:
+        except (OSError, EOFError):
             return {"ok": False, "peer_id": peer_id, "reason": "unreachable"}
 
         if not resp.get("ok"):
@@ -314,9 +326,7 @@ class GossipCluster:
                 logger=logger,
                 seed=seed + idx * 17,
             )
-        self._address_book = {nid: node.address for nid, node in self.nodes.items()}
-        for node in self.nodes.values():
-            node.set_peers(self._address_book)
+        self._address_book = {}
         self._initial_gossip = enable_gossip
 
     @property
@@ -325,7 +335,12 @@ class GossipCluster:
 
     def start(self) -> None:
         for nid in self.node_ids:
-            self.nodes[nid].start(enable_gossip=self._initial_gossip)
+            self.nodes[nid].start(enable_gossip=False)
+        self._address_book = {nid: node.address for nid, node in self.nodes.items()}
+        for node in self.nodes.values():
+            node.set_peers(self._address_book)
+        if self._initial_gossip:
+            self.enable_all_gossip()
 
     def stop(self) -> None:
         for nid in self.node_ids:
@@ -347,16 +362,14 @@ class GossipCluster:
         self.nodes[node_id].start(enable_gossip=enable_gossip)
 
     def all_converged(self, key: str, expected_version: int, expected_tombstone: bool) -> bool:
-        for nid in self.node_ids:
-            entry = self.nodes[nid].get_entry(key)
-            if entry is None:
-                return False
-            if (
-                int(entry["version_number"]) != expected_version
-                or bool(entry["is_tombstone"]) != expected_tombstone
-            ):
-                return False
-        return True
+        entries = [node.get_entry(key) for node in self.nodes.values()]
+        first = entries[0]
+        return (first is not None and first["version_number"] == expected_version
+                and first["is_tombstone"] == expected_tombstone
+                and all(entry is not None and entry["version_number"] == expected_version
+                        and entry["is_tombstone"] == expected_tombstone
+                        and value_order(entry["value"]) == value_order(first["value"])
+                        for entry in entries))
 
     def state_summary(self, key: str) -> str:
         parts = []

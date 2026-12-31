@@ -7,8 +7,12 @@ test_tc06_tombstone_delete_and_quorum_read (test_lab08.TestLab08GossipQuorum.tes
 test_tc07_erasure_paradox_prevented_and_recreate (test_lab08.TestLab08GossipQuorum.test_tc07_erasure_paradox_prevented_and_recreate) ... ok
 test_tc08_crash_tolerance_and_recovery (test_lab08.TestLab08GossipQuorum.test_tc08_crash_tolerance_and_recovery) ... ok
 test_tc09_tie_break_and_push_pull_advantage (test_lab08.TestLab08GossipQuorum.test_tc09_tie_break_and_push_pull_advantage) ... ok
+test_tc10_distinct_votes_and_integer_thresholds (test_lab08.TestLab08GossipQuorum.test_tc10_distinct_votes_and_integer_thresholds) ... ok
+test_tc11_rejected_versions_do_not_count_as_acks (test_lab08.TestLab08GossipQuorum.test_tc11_rejected_versions_do_not_count_as_acks) ... ok
+test_tc12_equal_versions_converge_and_delete_wins (test_lab08.TestLab08GossipQuorum.test_tc12_equal_versions_converge_and_delete_wins) ... ok
+test_tc13_processes_and_disconnected_replica (test_lab08.TestLab08GossipQuorum.test_tc13_processes_and_disconnected_replica) ... ok
 
 ----------------------------------------------------------------------
-Ran 9 tests in 22.868s
+Ran 13 tests in 12.780s
 
 OK

@@ -9,6 +9,7 @@ import random
 import time
 from pathlib import Path
 
+from process_demo import process_demo
 from gossip_rpc import QueueLogger
 from quorum_proxy import QuorumClientProxy, QuorumError, validate_quorum
 from replica_node import GossipCluster
@@ -161,6 +162,8 @@ def main() -> None:
                 proxy.write("profile", "Eve")
             except QuorumError as exc:
                 logger.log(f"[EXPECTED] QuorumError caught: {exc}")
+            else:
+                raise AssertionError("Write succeeded without NW distinct replicas")
 
             logger.log("[RECOVER] Restarting S3, S4, S5 with 2.0s Push-Pull gossip...")
             cluster.restart_node("S3", enable_gossip=True)
@@ -209,6 +212,8 @@ def main() -> None:
             encoding="utf-8",
         )
         logger.log(f"\n[SAVED] Benchmark written to {bench_path}")
+
+        process_demo(logger.log)
 
         trace_path = results_dir / "demo_trace.txt"
         logger.flush()
